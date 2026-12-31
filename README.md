@@ -16,6 +16,21 @@ An AI agent that finds hidden faults in simulated circuits by choosing its own m
 ## Planned tech
 ngspice, Python, FastAPI, PostgreSQL, MCP, React, TypeScript, Docker
 
+## Setup
+You need Python 3.10 or newer and [ngspice](https://ngspice.sourceforge.io/), the circuit simulator.
+
+On a Mac with [Homebrew](https://brew.sh):
+
+```
+brew install ngspice
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m pytest
+```
+
+On Ubuntu, use `sudo apt install ngspice` for the first line.
+
 ## Roadmap
 - [ ] 5 circuits with faults added by code
 - [ ] AI agent with measurement tools
