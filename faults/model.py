@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from enum import Enum
 
-from circuits.model import Circuit
+from circuits.model import Circuit, Part
 
 OPEN_OHMS = 1e9  # a broken part: almost no current can pass
 SHORT_OHMS = 1e-3  # almost a plain wire
@@ -30,15 +30,18 @@ class Fault:
 
 
 def add_fault(circuit: Circuit, fault: Fault) -> Circuit:
-    """Return a copy of the circuit with one broken resistor. The original is not changed."""
+    """Return a copy of the circuit with one broken part. The original is not changed."""
     part = circuit.part(fault.part)
-    if not part.is_resistor:
-        raise ValueError("Only resistors can be broken for now")
+    if not (part.is_resistor or part.is_capacitor):
+        raise ValueError("Only resistors and capacitors can be broken for now")
 
-    if fault.type is FaultType.OPEN:
-        value = OPEN_OHMS
-    elif fault.type is FaultType.SHORT:
-        value = SHORT_OHMS
-    else:
-        value = part.value * fault.factor
-    return circuit.with_value(part.name, value)
+    if fault.type is FaultType.WRONG_VALUE:
+        return circuit.with_value(part.name, part.value * fault.factor)
+
+    ohms = OPEN_OHMS if fault.type is FaultType.OPEN else SHORT_OHMS
+    if part.is_resistor:
+        return circuit.with_value(part.name, ohms)
+    # An open or shorted capacitor stores no charge. It acts like a resistor, so swap it for one.
+    return circuit.with_part(
+        part.name, Part(f"R_{part.name}", part.node_a, part.node_b, ohms)
+    )
