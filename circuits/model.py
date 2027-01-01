@@ -9,14 +9,19 @@ GROUND = "0"  # ngspice always calls the 0 V node "0"
 class Part:
     """One part with two legs. The first letter of its name is its type, as in ngspice."""
 
-    name: str  # "R1" is a resistor, "V1" is a voltage source
+    name: str  # "R1" is a resistor, "C1" a capacitor, "V1" a voltage source
     node_a: str
     node_b: str
-    value: float  # ohms for a resistor, volts for a voltage source
+    value: float  # ohms, farads or volts. For a wave, volts from the middle to the top
+    frequency: float = 0.0  # hertz, only for a voltage source. 0 means a steady voltage
 
     @property
     def is_resistor(self) -> bool:
         return self.name.startswith("R")
+
+    @property
+    def is_capacitor(self) -> bool:
+        return self.name.startswith("C")
 
 
 @dataclass(frozen=True)
@@ -35,6 +40,10 @@ class Circuit:
 
     def with_value(self, name: str, value: float) -> "Circuit":
         """Return a copy of this circuit where one part has a new value."""
-        changed = replace(self.part(name), value=value)
-        parts = tuple(changed if part.name == name else part for part in self.parts)
+        return self.with_part(name, replace(self.part(name), value=value))
+
+    def with_part(self, name: str, new_part: Part) -> "Circuit":
+        """Return a copy of this circuit where one part is swapped for another."""
+        old_part = self.part(name)
+        parts = tuple(new_part if part == old_part else part for part in self.parts)
         return replace(self, parts=parts)
