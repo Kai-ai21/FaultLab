@@ -9,10 +9,11 @@ GROUND = "0"  # ngspice always calls the 0 V node "0"
 class Part:
     """One part with two legs. The first letter of its name is its type, as in ngspice."""
 
-    name: str  # "R1" is a resistor, "C1" a capacitor, "V1" a voltage source
-    node_a: str
+    name: str  # "R1" is a resistor, "C1" a capacitor, "D1" a diode, "V1" a voltage source
+    node_a: str  # for a diode, current can only flow from node_a to node_b
     node_b: str
-    value: float  # ohms, farads or volts. For a wave, volts from the middle to the top
+    # ohms, farads or volts. For a wave, volts from the middle to the top. A diode has none
+    value: float | None = None
     frequency: float = 0.0  # hertz, only for a voltage source. 0 means a steady voltage
 
     @property
@@ -22,6 +23,10 @@ class Part:
     @property
     def is_capacitor(self) -> bool:
         return self.name.startswith("C")
+
+    @property
+    def is_diode(self) -> bool:
+        return self.name.startswith("D")
 
 
 @dataclass(frozen=True)
