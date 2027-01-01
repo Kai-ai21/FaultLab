@@ -27,6 +27,17 @@ SETTLED_VOLTS = 1e-4
 # https://www.allaboutcircuits.com/textbook/semiconductors/chpt-3/spice-models
 DIODE_MODEL = ".model D1N4004 D(IS=18.8n RS=28.6m N=2 BV=400 IBV=5u CJO=30p M=0.333)"
 
+# The 2N3904, a common small-signal NPN transistor.
+# Numbers: the "Spice Model" section of its Fairchild datasheet,
+# https://web.ece.ucsb.edu/~ilan/Classes/ECE2A_F2010/Labs/Datasheets/2n3904.pdf
+# The datasheet prints ISE=6.734 with no "f" (femto) after it. That would be 6.734 amps of leakage,
+# so it is read as a printing mistake.
+TRANSISTOR_MODEL = (
+    ".model Q2N3904 NPN(IS=6.734f XTI=3 EG=1.11 VAF=74.03 BF=416.4 NE=1.259 ISE=6.734f"
+    " IKF=66.78m XTB=1.5 BR=0.7371 NC=2 ISC=0 IKR=0 RC=1 CJC=3.638p MJC=0.3085 VJC=0.75"
+    " FC=0.5 CJE=4.493p MJE=0.2593 VJE=0.75 TR=239.5n TF=301.2p ITF=0.4 VTF=4 XTF=2 RB=10)"
+)
+
 
 class SimulationError(Exception):
     """The simulation failed.
@@ -60,6 +71,7 @@ def to_netlist(circuit: Circuit, commands: list[str]) -> str:
         circuit.name,  # ngspice always reads the first line as a title
         *(_part_line(part) for part in circuit.parts),
         DIODE_MODEL,
+        TRANSISTOR_MODEL,
         ".control",
         "set numdgt=10",
         *commands,
@@ -72,8 +84,9 @@ def to_netlist(circuit: Circuit, commands: list[str]) -> str:
 def dc_voltages(circuit: Circuit) -> dict[str, float]:
     """Return the DC voltage at every test point, measured against ground.
 
-    Only for circuits with a steady supply. ngspice freezes a wave at its starting value, 0 V,
-    so for a rectifier this gives 0 V. Use the average from measure_waves there.
+    Only for circuits with a steady supply. ngspice freezes a wave at its starting value, 0 V.
+    For an amplifier that leaves the bias: the steady voltages with no wave coming in.
+    For a rectifier it leaves 0 V, so use the average from measure_waves there.
     """
     wanted = " ".join(f"v({point})" for point in circuit.test_points)
     # op = operating point: the steady DC voltages
@@ -149,6 +162,8 @@ def _same_wave(early: Wave, late: Wave) -> bool:
 def _part_line(part: Part) -> str:
     if part.is_diode:
         return f"{part.name} {part.node_a} {part.node_b} D1N4004"
+    if part.is_transistor:
+        return f"{part.name} {part.node_a} {part.base} {part.node_b} Q2N3904"
     value = repr(part.value)
     if part.frequency:
         value = f"SIN(0 {part.value!r} {part.frequency!r})"  # 0: the wave is centred on 0 V

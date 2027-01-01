@@ -32,8 +32,10 @@ class Fault:
 def add_fault(circuit: Circuit, fault: Fault) -> Circuit:
     """Return a copy of the circuit with one broken part. The original is not changed."""
     part = circuit.part(fault.part)
-    if not (part.is_resistor or part.is_capacitor or part.is_diode):
-        raise ValueError("Only resistors, capacitors and diodes can be broken for now")
+    if not (part.is_resistor or part.is_capacitor or part.is_diode or part.is_transistor):
+        raise ValueError("Only resistors, capacitors, diodes and transistors can be broken")
+    if part.is_transistor and fault.type is not FaultType.OPEN:
+        raise ValueError("A transistor can only be open for now")
 
     if fault.type is FaultType.WRONG_VALUE:
         if part.is_diode:
@@ -45,6 +47,8 @@ def add_fault(circuit: Circuit, fault: Fault) -> Circuit:
         return circuit.with_value(part.name, ohms)
     # An open or shorted capacitor stores no charge, and an open or shorted diode no longer
     # picks a direction. Both act like a resistor, so swap the part for one.
+    # An open transistor is dead: almost no current flows from collector to emitter, and its
+    # base is joined to nothing. So it also becomes a resistor, from collector to emitter.
     return circuit.with_part(
         part.name, Part(f"R_{part.name}", part.node_a, part.node_b, ohms)
     )

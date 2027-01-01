@@ -7,14 +7,20 @@ GROUND = "0"  # ngspice always calls the 0 V node "0"
 
 @dataclass(frozen=True)
 class Part:
-    """One part with two legs. The first letter of its name is its type, as in ngspice."""
+    """One part. The first letter of its name is its type, as in ngspice.
 
-    name: str  # "R1" is a resistor, "C1" a capacitor, "D1" a diode, "V1" a voltage source
+    Every part has two legs, except a transistor, which has a third one: its base.
+    """
+
+    # "R1" is a resistor, "C1" a capacitor, "D1" a diode, "Q1" a transistor, "V1" a voltage source
+    name: str
     node_a: str  # for a diode, current can only flow from node_a to node_b
-    node_b: str
-    # ohms, farads or volts. For a wave, volts from the middle to the top. A diode has none
+    node_b: str  # for a transistor, node_a is the collector and node_b is the emitter
+    # ohms, farads or volts. For a wave, volts from the middle to the top. Diodes and
+    # transistors have none
     value: float | None = None
     frequency: float = 0.0  # hertz, only for a voltage source. 0 means a steady voltage
+    base: str | None = None  # only for a transistor: the node its base is joined to
 
     @property
     def is_resistor(self) -> bool:
@@ -27,6 +33,10 @@ class Part:
     @property
     def is_diode(self) -> bool:
         return self.name.startswith("D")
+
+    @property
+    def is_transistor(self) -> bool:
+        return self.name.startswith("Q")
 
 
 @dataclass(frozen=True)
