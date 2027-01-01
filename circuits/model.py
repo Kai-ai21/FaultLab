@@ -9,18 +9,25 @@ GROUND = "0"  # ngspice always calls the 0 V node "0"
 class Part:
     """One part. The first letter of its name is its type, as in ngspice.
 
-    Every part has two legs, except a transistor, which has a third one: its base.
+    Every part has two legs, except a transistor, which has three, and an op-amp, which has five.
     """
 
-    # "R1" is a resistor, "C1" a capacitor, "D1" a diode, "Q1" a transistor, "V1" a voltage source
+    # "R1" is a resistor, "C1" a capacitor, "D1" a diode, "Q1" a transistor, "V1" a voltage
+    # source, "U1" an op-amp
     name: str
     node_a: str  # for a diode, current can only flow from node_a to node_b
-    node_b: str  # for a transistor, node_a is the collector and node_b is the emitter
-    # ohms, farads or volts. For a wave, volts from the middle to the top. Diodes and
-    # transistors have none
+    # for a transistor, node_a is the collector and node_b is the emitter
+    # for an op-amp, node_a is the + input and node_b is the - input
+    node_b: str
+    # ohms, farads or volts. For a wave, volts from the middle to the top. Diodes,
+    # transistors and op-amps have none
     value: float | None = None
     frequency: float = 0.0  # hertz, only for a voltage source. 0 means a steady voltage
     base: str | None = None  # only for a transistor: the node its base is joined to
+    # only for an op-amp: the nodes its output and its two power pins are joined to
+    output: str | None = None
+    plus_supply: str | None = None
+    minus_supply: str | None = None
 
     @property
     def is_resistor(self) -> bool:
@@ -37,6 +44,15 @@ class Part:
     @property
     def is_transistor(self) -> bool:
         return self.name.startswith("Q")
+
+    @property
+    def is_op_amp(self) -> bool:
+        return self.name.startswith("U")
+
+    @property
+    def is_power_supply(self) -> bool:
+        """A steady voltage source. A source with a frequency is the signal, not the power."""
+        return self.name.startswith("V") and not self.frequency
 
 
 @dataclass(frozen=True)

@@ -32,7 +32,7 @@ python -m pytest
 On Ubuntu, use `sudo apt install ngspice` for the first line.
 
 ## Roadmap
-- [ ] 5 circuits with faults added by code
+- [x] 5 circuits with faults added by code
 - [ ] AI agent with measurement tools
 - [ ] Website where students can play
 - [ ] Compare students, AI models and a plain search program

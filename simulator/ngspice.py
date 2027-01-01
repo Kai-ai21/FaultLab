@@ -38,6 +38,12 @@ TRANSISTOR_MODEL = (
     " FC=0.5 CJE=4.493p MJE=0.2593 VJE=0.75 TR=239.5n TF=301.2p ITF=0.4 VTF=4 XTF=2 RB=10)"
 )
 
+# The LM741, a classic op-amp. Numbers: the typical values in section 6.5 of its datasheet,
+# https://ti.com/lit/gpn/LM741
+OP_AMP_GAIN = 200_000  # output volts for each volt between its two inputs
+# With a 15 V supply the output reaches 14 V, so it stops 1 V before its supply.
+OP_AMP_HEADROOM = 1.0
+
 
 class SimulationError(Exception):
     """The simulation failed.
@@ -164,10 +170,31 @@ def _part_line(part: Part) -> str:
         return f"{part.name} {part.node_a} {part.node_b} D1N4004"
     if part.is_transistor:
         return f"{part.name} {part.node_a} {part.base} {part.node_b} Q2N3904"
+    if part.is_op_amp:
+        return _op_amp_line(part)
     value = repr(part.value)
     if part.frequency:
         value = f"SIN(0 {part.value!r} {part.frequency!r})"  # 0: the wave is centred on 0 V
     return f"{part.name} {part.node_a} {part.node_b} {value}"
+
+
+def _op_amp_line(part: Part) -> str:
+    """Describe an op-amp with one formula instead of its 20 or so transistors.
+
+    Output = gain x (+ input - - input), but it can never get past its supplies. tanh does
+    that: it follows small numbers exactly and flattens out at -1 and 1.
+
+    Left out, to keep it simple: a real LM741 also has a speed limit (0.5 V per microsecond),
+    a tiny input current and a small offset. And without one of its supplies, a real one may
+    behave less neatly than this.
+    """
+    plus, minus = f"v({part.plus_supply})", f"v({part.minus_supply})"
+    middle = f"({plus}+{minus})/2"
+    # How far the output can move from the middle. With no power at all it cannot move.
+    reach = f"max(({plus}-{minus})/2-{OP_AMP_HEADROOM!r},1e-3)"
+    wanted = f"{OP_AMP_GAIN}*(v({part.node_a})-v({part.node_b}))"
+    # B is ngspice's letter for a source that follows a formula
+    return f"B{part.name} {part.output} 0 V={middle}+{reach}*tanh({wanted}/{reach})"
 
 
 def _run(netlist: str) -> str:
