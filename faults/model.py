@@ -13,6 +13,7 @@ class FaultType(Enum):
     OPEN = "open"
     SHORT = "short"
     WRONG_VALUE = "wrong value"
+    MISSING = "missing"  # only for a power supply: it gives 0 V
 
 
 @dataclass(frozen=True)
@@ -32,8 +33,14 @@ class Fault:
 def add_fault(circuit: Circuit, fault: Fault) -> Circuit:
     """Return a copy of the circuit with one broken part. The original is not changed."""
     part = circuit.part(fault.part)
+    if fault.type is FaultType.MISSING:
+        if not part.is_power_supply:
+            raise ValueError("Only a power supply can be missing")
+        return circuit.with_value(part.name, 0.0)
+    if part.is_power_supply:
+        raise ValueError("A power supply can only be missing")
     if not (part.is_resistor or part.is_capacitor or part.is_diode or part.is_transistor):
-        raise ValueError("Only resistors, capacitors, diodes and transistors can be broken")
+        raise ValueError("The input signal and the op-amp cannot be broken")
     if part.is_transistor and fault.type is not FaultType.OPEN:
         raise ValueError("A transistor can only be open for now")
 
