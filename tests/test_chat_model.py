@@ -153,6 +153,15 @@ def test_an_empty_reply_is_not_sent_back(connect, tmp_path):
     assert roles == ["system", "user", "user", "user"]
 
 
+def test_a_broken_tool_call_refused_by_groq_costs_the_ai_a_turn(connect, tmp_path):
+    refused = (400, {"error": {"message": "Bad tool call", "failed_generation": "{oops"}})
+    company = PretendCompany(refused, says(None, ANSWER))
+    summary, _ = play_one(connect(company, "gpt-oss-120b"), tmp_path)
+    assert summary.answered and summary.turns == 2
+    assert company.sent[0]["model"] == "openai/gpt-oss-120b"
+    assert company.sent[1]["messages"][-1]["role"] == "user"  # told to use a tool
+
+
 @pytest.mark.parametrize(
     "status, text",
     [

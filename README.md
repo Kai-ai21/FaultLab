@@ -64,28 +64,33 @@ The first line plays one round on each of the 5 circuits. The second shows the s
 ### Play with a real AI
 | Model | API key | Price for 1 million tokens (2 January 2027) |
 |---|---|---|
+| `gpt-oss-120b` on Groq | `GROQ_API_KEY` | $0.33 in, $0.71 out. Groq also has a free plan |
 | `gemini-3.5-flash-lite` | `GEMINI_API_KEY` | $0.30 in, $2.50 out. Google also has a free plan |
 | `gpt-6-luna` | `OPENAI_API_KEY` | $0.10 in, $0.50 out |
 
-1. Make a Gemini key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey). Don't link a billing account, and Google cannot charge you.
+1. Make a Groq key at [console.groq.com/keys](https://console.groq.com/keys). Stay on the Free plan, and Groq cannot charge you.
 2. Give the key to your terminal. This asks for it without showing it or saving it, and it is gone when you close the window:
 
 ```
-read -s "GEMINI_API_KEY?Paste the key, then press Enter: " && export GEMINI_API_KEY
+read -s "GROQ_API_KEY?Paste the key, then press Enter: " && export GROQ_API_KEY
 ```
 
 3. Play, then see the scores:
 
 ```
-python -m agent.play --model gemini-3.5-flash-lite --circuit all
-python -m server.report --model gemini-3.5-flash-lite
+python -m agent.play --model gpt-oss-120b --circuit all
+python -m server.report --model gpt-oss-120b
 ```
 
-Step 2 is for zsh, the normal terminal on a Mac. In bash, use `read -rsp "Paste the key, then press Enter: " GEMINI_API_KEY && export GEMINI_API_KEY`.
+Step 2 is for zsh, the normal terminal on a Mac. In bash, use `read -rsp "Paste the key, then press Enter: " GROQ_API_KEY && export GROQ_API_KEY`.
 
-Never put a key in the code, in a commit or in a chat. On Google's free plan, Google may use what you send to improve its products. This project sends only circuits and readings.
+The free plan allows only a few thousand tokens per minute, so a round has long waits. That is normal.
 
-Another model from Google or OpenAI is one line in the table in `agent/chat_model.py`.
+To use Gemini, make a key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and use `GEMINI_API_KEY` in step 2. On Google's free plan, Google may use what you send to improve its products. This project sends only circuits and readings.
+
+Never put a key in the code, in a commit or in a chat.
+
+Another model from Groq, Google or OpenAI is one line in the table in `agent/chat_model.py`.
 
 ## Roadmap
 - [x] 5 circuits with faults added by code

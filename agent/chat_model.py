@@ -17,14 +17,16 @@ from openai import (
     APIStatusError,
     AsyncOpenAI,
     AuthenticationError,
+    BadRequestError,
     PermissionDeniedError,
     RateLimitError,
 )
 
 from agent.model import Message, ModelError, Note, Reply, ToolCall, ToolResult
 
-# Free plans allow only a few calls per minute. The openai package waits a little longer before
-# each new try, so this many tries covers a full minute of "too many calls".
+# Free plans allow only a few calls and tokens per minute. When we go over, the openai package
+# waits as long as the company asks and tries again. If the company does not say how long, it
+# waits a little longer each time, so this many tries covers a full minute.
 RETRIES = 12
 REPLY_SECONDS = 120
 
@@ -36,24 +38,28 @@ class Company:
 
 
 GOOGLE = Company("https://generativelanguage.googleapis.com/v1beta/openai/", "GEMINI_API_KEY")
+GROQ = Company("https://api.groq.com/openai/v1", "GROQ_API_KEY")
 OPENAI = Company("https://api.openai.com/v1", "OPENAI_API_KEY")
 
 
 @dataclass(frozen=True)
 class ModelInfo:
     company: Company
+    model_id: str  # the company's own name for it
     input_price: float  # US dollars for 1 million tokens
     output_price: float
     thinking: str  # how long the AI thinks before each reply
 
 
 # Prices from the official pages on 2 January 2027. Check them again before reporting any cost:
-# https://ai.google.dev/gemini-api/docs/pricing and https://developers.openai.com/api/docs/pricing
+# https://console.groq.com/docs/models, https://ai.google.dev/gemini-api/docs/pricing and
+# https://developers.openai.com/api/docs/pricing
 CHAT_MODELS = {
+    "gpt-oss-120b": ModelInfo(GROQ, "openai/gpt-oss-120b", 0.33, 0.71, "medium"),
     # Google recommends medium thinking when this model has to use tools.
-    "gemini-3.5-flash-lite": ModelInfo(GOOGLE, 0.30, 2.50, "medium"),
+    "gemini-3.5-flash-lite": ModelInfo(GOOGLE, "gemini-3.5-flash-lite", 0.30, 2.50, "medium"),
     # In this format, OpenAI allows tools only when thinking is off.
-    "gpt-6-luna": ModelInfo(OPENAI, 0.10, 0.50, "none"),
+    "gpt-6-luna": ModelInfo(OPENAI, "gpt-6-luna", 0.10, 0.50, "none"),
 }
 
 
@@ -64,6 +70,7 @@ class ChatModel:
         self.name = name
         self.input_price = info.input_price
         self.output_price = info.output_price
+        self._model_id = info.model_id
         self._thinking = info.thinking
         self._key_name = info.company.key_name
         self._key = os.environ.get(self._key_name, "").strip()
@@ -78,19 +85,21 @@ class ChatModel:
             )
         self._client = client
 
-    async def reply(
-        self, instructions: str, tools: list[Tool], messages: list[Message]
-    ) -> Reply:
+    async def reply(self, instructions: str, tools: list[Tool], messages: list[Message]) -> Reply:
         chat = [{"role": "system", "content": instructions}]
         chat += [_to_chat(message) for message in messages if not _is_empty(message)]
         try:
             answer = await self._client.chat.completions.create(
-                model=self.name,
+                model=self._model_id,
                 messages=chat,
                 tools=[_describe(tool) for tool in tools],
                 reasoning_effort=self._thinking,
             )
         except (APIStatusError, APIConnectionError) as error:
+            if isinstance(error, BadRequestError) and "failed_generation" in error.response.text:
+                # Groq's way to say that the AI wrote a broken tool call. That is the AI's own
+                # mistake, so it costs the AI a turn, like a reply with no tool call in it.
+                return Reply()
             # "from None" drops the original error, because it could hold the key.
             raise ModelError(self._explain(error)) from None
         return _from_chat(answer)
