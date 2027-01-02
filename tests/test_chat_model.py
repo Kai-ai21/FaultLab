@@ -153,6 +153,23 @@ def test_an_empty_reply_is_not_sent_back(connect, tmp_path):
     assert roles == ["system", "user", "user", "user"]
 
 
+def test_thinking_that_groq_sends_on_its_own_is_saved(connect, tmp_path):
+    status, body = says(None, ANSWER)
+    body["choices"][0]["message"]["reasoning"] = "OUT is at 0 V, so R1 may be open."
+    _, path = play_one(connect(PretendCompany((status, body)), "gpt-oss-120b"), tmp_path)
+    (turn,) = [step for step in read_trace(path) if step["step"] == "ai"]
+    assert turn["text"] == "OUT is at 0 V, so R1 may be open."
+
+
+def test_a_broken_tool_call_refused_by_groq_costs_the_ai_a_turn(connect, tmp_path):
+    refused = (400, {"error": {"message": "Bad tool call", "failed_generation": "{oops"}})
+    company = PretendCompany(refused, says(None, ANSWER))
+    summary, _ = play_one(connect(company, "gpt-oss-120b"), tmp_path)
+    assert summary.answered and summary.turns == 2
+    assert company.sent[0]["model"] == "openai/gpt-oss-120b"
+    assert company.sent[1]["messages"][-1]["role"] == "user"  # told to use a tool
+
+
 @pytest.mark.parametrize(
     "status, text",
     [

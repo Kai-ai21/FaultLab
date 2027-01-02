@@ -28,7 +28,7 @@ An AI agent finds hidden faults in simulated circuits using limited measurements
 - Install Python packages: `python -m pip install -r requirements-dev.txt`
 - Run tests: `python -m pytest`
 - Play a round on each circuit with the fake AI (free): `python -m agent.play --circuit all`
-- Play with a real AI (needs an API key, see README.md): add `--model gemini-3.5-flash-lite`
+- Play with a real AI (needs an API key, see README.md): add `--model gpt-oss-120b`
 - See the scores, measurements and cost: `python -m server.report --model NAME`
 
 ## How we work
