@@ -10,7 +10,8 @@ from mcp import Client
 from agent.fake_model import FakeModel
 from agent.loop import LAST_TURN, START, USE_A_TOOL, play_round
 from agent.model import Note, Reply, ToolCall, ToolResult
-from agent.play import play
+from agent.play import CIRCUITS as CIRCUIT_NAMES
+from agent.play import play, play_many
 from agent.trace import Trace, as_text, read_trace
 from circuits.voltage_divider import VOLTAGE_DIVIDER
 from faults.model import Fault, FaultType
@@ -32,6 +33,7 @@ class ScriptedModel:
     """Gives these replies in order, then repeats the last one. Remembers all that it was sent."""
 
     name = "scripted"
+    input_price, output_price = 1.0, 10.0  # US dollars for 1 million tokens
 
     def __init__(self, *replies):
         self.replies = replies
@@ -77,6 +79,7 @@ def test_the_loop_runs_tools_until_the_ai_answers(game, trace):
 
     assert summary.answered and summary.turns == 3
     assert (summary.input_tokens, summary.output_tokens) == (300, 30)
+    assert summary.usd == pytest.approx(300 * 1 / 1e6 + 30 * 10 / 1e6)
     assert game.score.right
     assert game.score.measurements_used == 1
 
@@ -166,6 +169,7 @@ def test_the_trace_has_every_step_in_order(game, trace):
     assert steps[7]["call"]["arguments"] == {"a": "VIN", "b": "OUT"}
     assert json.loads(steps[7]["result"]["text"])["ohms"] == pytest.approx(2_000, rel=0.06)
     assert steps[-1]["ending"] == "answered"
+    assert steps[-1]["usd"] == pytest.approx(0.0004)
 
     story = as_text(steps)
     assert "AI: First I look." in story
@@ -220,3 +224,21 @@ def test_the_ai_gets_only_the_instructions_the_tools_and_the_tool_replies(tmp_pa
                 or (isinstance(message, Note) and message in (START, USE_A_TOOL))
                 or message.text in from_tools
             )
+
+
+def test_the_agent_knows_the_name_of_every_circuit():
+    """It has its own list, because it may not import the server's."""
+    assert CIRCUIT_NAMES == tuple(CIRCUITS)
+
+
+def test_many_rounds_are_played_in_order_and_each_is_new(tmp_path, capsys):
+    circuits = ["voltage_divider", "rc_low_pass"]
+    asyncio.run(play_many(FakeModel(), 7, circuits, tmp_path, max_turns=20))
+
+    lines = (tmp_path / "results-fake.jsonl").read_text().splitlines()
+    scores = [json.loads(line) for line in lines]
+    assert [(each["circuit_option"], each["seed"]) for each in scores] == [
+        ("voltage_divider", 7),
+        ("rc_low_pass", 8),
+    ]
+    assert "Round 2 of 2: rc_low_pass" in capsys.readouterr().out

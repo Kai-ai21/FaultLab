@@ -44,6 +44,7 @@ class RoundSummary:
     turns: int
     input_tokens: int
     output_tokens: int
+    usd: float  # at the normal price, even if a free plan made it cost nothing
 
 
 async def play_round(
@@ -62,6 +63,9 @@ async def play_round(
     answered = False
     turn = input_tokens = output_tokens = 0
 
+    def usd() -> float:
+        return (input_tokens * model.input_price + output_tokens * model.output_price) / 1e6
+
     def tell(note: Note):
         messages.append(note)
         trace.save("note", turn=turn, text=note.text)
@@ -79,7 +83,14 @@ async def play_round(
             messages.append(reply)
             input_tokens += reply.input_tokens
             output_tokens += reply.output_tokens
-            trace.save("ai", turn=turn, **vars(reply))
+            trace.save(
+                "ai",
+                turn=turn,
+                text=reply.text,
+                tool_calls=reply.tool_calls,
+                input_tokens=reply.input_tokens,
+                output_tokens=reply.output_tokens,
+            )
 
             # 2. Our code runs the tools it asked for, one by one.
             for call in reply.tool_calls:
@@ -107,8 +118,9 @@ async def play_round(
             turns=turn,
             input_tokens=input_tokens,
             output_tokens=output_tokens,
+            usd=usd(),
         )
-    return RoundSummary(answered, turn, input_tokens, output_tokens)
+    return RoundSummary(answered, turn, input_tokens, output_tokens, usd())
 
 
 async def _run_tool(client: Client, call: ToolCall) -> ToolResult:
