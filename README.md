@@ -84,7 +84,7 @@ python -m server.report --model gpt-oss-120b
 
 Step 2 is for zsh, the normal terminal on a Mac. In bash, use `read -rsp "Paste the key, then press Enter: " GROQ_API_KEY && export GROQ_API_KEY`.
 
-The free plan allows only a few thousand tokens per minute, so a round has long waits. That is normal.
+The free plan allows only a few thousand tokens per minute, so a round may stop and wait for up to a minute. That is normal.
 
 To use Gemini, make a key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and use `GEMINI_API_KEY` in step 2. On Google's free plan, Google may use what you send to improve its products. This project sends only circuits and readings.
 
@@ -96,9 +96,9 @@ Another model from Groq, Google or OpenAI is one line in the table in `agent/cha
 - [x] 5 circuits with faults added by code
 - [x] Game rounds, scoring and 6 measurement tools
 - [x] The agent's main loop, tested with a fake AI
-- [ ] Full rounds with a real AI
+- [x] Full rounds with a real AI
 - [ ] Website where students can play
 - [ ] Compare students, AI models and a plain search program
 
 ## Results
-None yet. They will be added once measured.
+No full comparison yet. In a first try on 2 January 2027, `gpt-oss-120b` played one round on each circuit. It found the fault in 3 of 5 rounds and used 3.8 measurements on average. Five rounds are too few to say how good it is.

@@ -153,7 +153,9 @@ def _from_chat(answer) -> Reply:
     # Google hides a signature in each tool call and refuses the next turn if it is missing. So
     # the AI's own message is kept and sent back exactly as it came.
     original = message.model_dump(exclude_none=True)
-    return Reply(message.content or "", calls, input_tokens, output_tokens, original)
+    # Groq sends the AI's thinking on its own, often with no other text. Keep it for the trace.
+    text = message.content or getattr(message, "reasoning", None) or ""
+    return Reply(text, calls, input_tokens, output_tokens, original)
 
 
 def _arguments(text: str) -> dict:
