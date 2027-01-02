@@ -13,6 +13,7 @@ from agent.model import Message, Reply, ToolCall, ToolResult
 
 class FakeModel:
     name = "fake"
+    input_price = output_price = 0.0
 
     async def reply(
         self, instructions: str, tools: list[Tool], messages: list[Message]

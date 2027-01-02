@@ -100,10 +100,11 @@ def create_server(game: Round) -> MCPServer:
     return server
 
 
-def result(game: Round, seed: int, circuit_name: str | None) -> dict:
+def result(game: Round, seed: int, circuit_name: str | None, round_id: str | None) -> dict:
     """One line for the results file. A round that ended with no answer counts as not right."""
     hidden, score = game.hidden_fault, game.score
     return {
+        "round_id": round_id,
         "seed": seed,
         "circuit_option": circuit_name,  # needed with the seed to repeat the round
         "circuit": game.get_schematic()["circuit"],
@@ -125,6 +126,7 @@ def main():
     parser.add_argument("--circuit", choices=CIRCUITS, help="default: a random circuit")
     parser.add_argument("--seed", type=int, help="repeats a round. Default: a new round")
     parser.add_argument("--results", type=Path, default=Path("results.jsonl"))
+    parser.add_argument("--round-id", help="a name for this round in the results file")
     options = parser.parse_args()
 
     seed = secrets.randbelow(2**32) if options.seed is None else options.seed
@@ -133,7 +135,8 @@ def main():
         create_server(game).run()  # talks over stdin and stdout until the player disconnects
     finally:
         with options.results.open("a") as file:
-            file.write(json.dumps(result(game, seed, options.circuit)) + "\n")
+            line = result(game, seed, options.circuit, options.round_id)
+            file.write(json.dumps(line) + "\n")
 
 
 if __name__ == "__main__":

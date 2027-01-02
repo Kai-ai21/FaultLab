@@ -1,6 +1,7 @@
 """What the main loop needs from an AI model. It does not depend on any AI company.
 
-To add a real AI, write one class with a `name` and a `reply` method. The loop stays the same.
+Any class with these names, prices and this `reply` method can play. The loop stays the same. Most
+companies already work through agent/chat_model.py, where a new AI is one line in a table.
 """
 
 from dataclasses import dataclass, field
@@ -26,6 +27,7 @@ class Reply:
     tool_calls: tuple[ToolCall, ...] = ()
     input_tokens: int = 0  # tokens are what an AI company charges for
     output_tokens: int = 0
+    original: Any = None  # the company's own version of this message, to send back unchanged
 
 
 @dataclass(frozen=True)
@@ -47,8 +49,14 @@ class Note:
 Message = Reply | ToolResult | Note
 
 
+class ModelError(Exception):
+    """The AI company did not answer. The message is safe to show: it never holds the API key."""
+
+
 class Model(Protocol):
     name: str
+    input_price: float  # US dollars for 1 million tokens
+    output_price: float
 
     async def reply(
         self, instructions: str, tools: list[Tool], messages: list[Message]

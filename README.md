@@ -52,13 +52,40 @@ It waits for an AI app to connect, so it prints nothing by itself. Leave out bot
 ## The AI agent
 The main loop is in `agent/loop.py`. Each turn, the AI reads the round so far and picks a tool, and the code runs that tool and adds the result. This repeats until the AI submits an answer or uses all its turns (20 by default).
 
-Only a fake AI is connected for now. It follows a fixed script, so it is free and needs no API key, but it only guesses:
+Try it first with the fake AI. It follows a fixed script, so it is free and needs no API key, but it only guesses:
 
 ```
-python -m agent.play --circuit voltage_divider --seed 7
+python -m agent.play --circuit all
+python -m server.report
 ```
 
-Every step is saved in the `rounds/` folder. Scores from the fake AI go to their own file there and never count as results.
+The first line plays one round on each of the 5 circuits. The second shows the score, measurements and cost of every round. Every step is saved in the `rounds/` folder. Scores from the fake AI go to their own file there and never count as results.
+
+### Play with a real AI
+| Model | API key | Price for 1 million tokens (2 January 2027) |
+|---|---|---|
+| `gemini-3.5-flash-lite` | `GEMINI_API_KEY` | $0.30 in, $2.50 out. Google also has a free plan |
+| `gpt-6-luna` | `OPENAI_API_KEY` | $0.10 in, $0.50 out |
+
+1. Make a Gemini key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey). Don't link a billing account, and Google cannot charge you.
+2. Give the key to your terminal. This asks for it without showing it or saving it, and it is gone when you close the window:
+
+```
+read -s "GEMINI_API_KEY?Paste the key, then press Enter: " && export GEMINI_API_KEY
+```
+
+3. Play, then see the scores:
+
+```
+python -m agent.play --model gemini-3.5-flash-lite --circuit all
+python -m server.report --model gemini-3.5-flash-lite
+```
+
+Step 2 is for zsh, the normal terminal on a Mac. In bash, use `read -rsp "Paste the key, then press Enter: " GEMINI_API_KEY && export GEMINI_API_KEY`.
+
+Never put a key in the code, in a commit or in a chat. On Google's free plan, Google may use what you send to improve its products. This project sends only circuits and readings.
+
+Another model from Google or OpenAI is one line in the table in `agent/chat_model.py`.
 
 ## Roadmap
 - [x] 5 circuits with faults added by code
