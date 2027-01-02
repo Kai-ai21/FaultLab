@@ -50,9 +50,13 @@ class Part:
         return self.name.startswith("U")
 
     @property
+    def is_voltage_source(self) -> bool:
+        return self.name.startswith("V")
+
+    @property
     def is_power_supply(self) -> bool:
         """A steady voltage source. A source with a frequency is the signal, not the power."""
-        return self.name.startswith("V") and not self.frequency
+        return self.is_voltage_source and not self.frequency
 
 
 @dataclass(frozen=True)

@@ -17,7 +17,7 @@ An AI agent that finds hidden faults in simulated circuits by choosing its own m
 ngspice, Python, FastAPI, PostgreSQL, MCP, React, TypeScript, Docker
 
 ## Setup
-You need Python 3.10 or newer and [ngspice](https://ngspice.sourceforge.io/), the circuit simulator.
+You need Python 3.11 or newer and [ngspice](https://ngspice.sourceforge.io/), the circuit simulator.
 
 On a Mac with [Homebrew](https://brew.sh):
 
@@ -31,9 +31,28 @@ python -m pytest
 
 On Ubuntu, use `sudo apt install ngspice` for the first line.
 
+## The 6 tools
+One run of the MCP server is one round. An AI app starts it and uses these tools:
+
+| Tool | What it does | Cost |
+|---|---|---|
+| `get_schematic` | Shows the healthy circuit, the test points and the symptom | free |
+| `measure_voltage` | DC voltage at a test point | 1 measurement |
+| `measure_waveform` | Lowest and highest voltage, frequency and shape of a wave | 1 measurement |
+| `measure_resistance` | Resistance between two points, with the power off | 1 measurement |
+| `simulate_guess` | The readings a guessed fault would give | free |
+| `submit_diagnosis` | The final answer. It ends the round | free |
+
+```
+python -m server.mcp_server --circuit voltage_divider --seed 7
+```
+
+It waits for an AI app to connect, so it prints nothing by itself. Leave out both options for a random round. Scores go to `results.jsonl`, and the AI is never told its score.
+
 ## Roadmap
 - [x] 5 circuits with faults added by code
-- [ ] AI agent with measurement tools
+- [x] Game rounds, scoring and 6 measurement tools
+- [ ] AI agent that plays full rounds
 - [ ] Website where students can play
 - [ ] Compare students, AI models and a plain search program
 

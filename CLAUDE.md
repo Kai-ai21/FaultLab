@@ -17,8 +17,8 @@ An AI agent finds hidden faults in simulated circuits using limited measurements
 - `circuits/`: the healthy circuits
 - `faults/`: code that breaks a part
 - `simulator/`: runs ngspice
-- `agent/`: the AI agent and its tools
-- `server/`: game rounds and scoring
+- `agent/`: the AI agent. It reaches the tools only through MCP
+- `server/`: game rounds, scoring and the 6 MCP tools, which need the hidden fault
 - `web/`: the website
 - `tests/`: pytest tests
 

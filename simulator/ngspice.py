@@ -1,9 +1,10 @@
 """Turns a circuit into a netlist, runs ngspice and reads the measurements back."""
 
+import math
 import re
 import subprocess
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from circuits.model import Circuit, Part
@@ -16,11 +17,18 @@ FIRST_SETTLE_CYCLES = 10
 MAX_SETTLE_CYCLES = 640
 MEASURE_CYCLES = 2
 STEPS_PER_CYCLE = 200
+SAMPLES_PER_CYCLE = 20  # readings that show the shape of one cycle
 
 # Two looks at a wave count as equal if they differ by less than this part of its height...
 SETTLED_FRACTION = 0.005
 # ...or by less than this, for a point that has almost no wave.
 SETTLED_VOLTS = 1e-4
+
+# An ohmmeter pushes a tiny voltage through the part. 0.1 V is too small to switch on a transistor.
+OHMMETER_VOLTS = 0.1
+# A huge resistor from every node to ground. Without it, ngspice cannot solve a node that nothing
+# else joins to ground. It is far above anything the meter can read.
+SHUNT_OHMS = 1e12
 
 # The 1N4004, a common power-supply diode. It drops about 0.7 V when current flows.
 # Numbers: the model fitted to its datasheet in "Lessons in Electric Circuits", vol. 3, ch. 3,
@@ -64,6 +72,9 @@ class Wave:
     average: float  # the steady DC level
     lowest: float
     highest: float
+    # One cycle of the input signal, in equal steps. It starts when the input is at its middle
+    # and going up, so it also shows whether this wave is upside down.
+    samples: tuple[float, ...] = ()
 
     @property
     def peak_to_peak(self) -> float:
@@ -100,6 +111,25 @@ def dc_voltages(circuit: Circuit) -> dict[str, float]:
 
     # ngspice prints lines like "v(out) = 7.5000000000e+00", always in lower case
     return _read(output, {point: f"v({point})" for point in circuit.test_points})
+
+
+def resistance(circuit: Circuit, red: str, black: str) -> float:
+    """Return the ohms an ohmmeter shows with its red lead on one node and black on another.
+
+    The power is off: every source is unplugged. An op-amp with no power is treated as not
+    there, which keeps it simple. A real one would let a tiny current pass.
+    Everything else stays in place, so parts that sit side by side are measured together.
+    """
+    parts = tuple(
+        part for part in circuit.parts if not (part.is_voltage_source or part.is_op_amp)
+    )
+    meter = Part("V_METER", red, black, OHMMETER_VOLTS)
+    unplugged = replace(circuit, parts=(*parts, meter))
+    commands = [f"option rshunt={SHUNT_OHMS!r}", "op", "print i(v_meter)"]
+    output = _run(to_netlist(unplugged, commands))
+    # ngspice counts current going into the + side of a source, so here it is negative
+    current = -_read(output, {"meter": "i(v_meter)"})["meter"]
+    return OHMMETER_VOLTS / current if current > 0 else math.inf
 
 
 def wave_amplitudes(circuit: Circuit) -> dict[str, float]:
@@ -140,20 +170,26 @@ def _look_twice(circuit: Circuit, settle_cycles: int) -> tuple[dict[str, Wave], 
         for point in circuit.test_points:
             for kind in ("avg", "min", "max"):
                 commands.append(f"meas tran {look}_{kind}_{point} {kind} v({point}) {window}")
+    for point in circuit.test_points:
+        for i in range(SAMPLES_PER_CYCLE):
+            at = starts["late"] + i * cycle / SAMPLES_PER_CYCLE
+            commands.append(f"meas tran late_at{i}_{point} find v({point}) at={at!r}")
     output = _run(to_netlist(circuit, commands))
 
     # ngspice prints lines like "late_avg_out = 1.014900e+01 from= ...", always in lower case
     def read(look: str, kind: str) -> dict[str, float]:
         return _read(output, {point: f"{look}_{kind}_{point}" for point in circuit.test_points})
 
-    def waves(look: str) -> dict[str, Wave]:
+    def waves(look: str, samples: dict[str, tuple[float, ...]]) -> dict[str, Wave]:
         average, lowest, highest = read(look, "avg"), read(look, "min"), read(look, "max")
         return {
-            point: Wave(average[point], lowest[point], highest[point])
+            point: Wave(average[point], lowest[point], highest[point], samples.get(point, ()))
             for point in circuit.test_points
         }
 
-    return waves("early"), waves("late")
+    each_step = [read("late", f"at{i}") for i in range(SAMPLES_PER_CYCLE)]
+    samples = {point: tuple(step[point] for step in each_step) for point in circuit.test_points}
+    return waves("early", {}), waves("late", samples)
 
 
 def _same_wave(early: Wave, late: Wave) -> bool:
