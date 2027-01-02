@@ -1,1 +1,1 @@
-"""The AI agent and its measurement tools. Must never see the faulty netlist or the answer."""
+"""The AI agent. It reaches its tools only through MCP, so it never sees the faulty circuit."""

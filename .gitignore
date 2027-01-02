@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# FaultLab: scores from played rounds. They contain the answers.
+results*.jsonl
