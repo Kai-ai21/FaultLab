@@ -27,10 +27,10 @@ An AI agent finds hidden faults in simulated circuits using limited measurements
 - Install ngspice: `brew install ngspice` (Mac) or `sudo apt install ngspice` (Ubuntu)
 - Install Python packages: `python -m pip install -r requirements-dev.txt`
 - Run tests: `python -m pytest`
+- Play a round with the fake AI (free): `python -m agent.play`
 
 ## How we work
 
-- Kai gives the structure. Claude writes the code and teaches it.
 - Explain the circuit theory before coding each circuit.
 - Use simple English and short replies, one step at a time.
 - Branch from `main` and open a pull request. Only Kai merges.

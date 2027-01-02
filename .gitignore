@@ -224,3 +224,6 @@ __marimo__/
 
 # FaultLab: scores from played rounds. They contain the answers.
 results*.jsonl
+
+# FaultLab: every step of the rounds the AI played
+rounds/

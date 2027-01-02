@@ -49,10 +49,22 @@ python -m server.mcp_server --circuit voltage_divider --seed 7
 
 It waits for an AI app to connect, so it prints nothing by itself. Leave out both options for a random round. Scores go to `results.jsonl`, and the AI is never told its score.
 
+## The AI agent
+The main loop is in `agent/loop.py`. Each turn, the AI reads the round so far and picks a tool, and the code runs that tool and adds the result. This repeats until the AI submits an answer or uses all its turns (20 by default).
+
+Only a fake AI is connected for now. It follows a fixed script, so it is free and needs no API key, but it only guesses:
+
+```
+python -m agent.play --circuit voltage_divider --seed 7
+```
+
+Every step is saved in the `rounds/` folder. Scores from the fake AI go to their own file there and never count as results.
+
 ## Roadmap
 - [x] 5 circuits with faults added by code
 - [x] Game rounds, scoring and 6 measurement tools
-- [ ] AI agent that plays full rounds
+- [x] The agent's main loop, tested with a fake AI
+- [ ] Full rounds with a real AI
 - [ ] Website where students can play
 - [ ] Compare students, AI models and a plain search program
 
